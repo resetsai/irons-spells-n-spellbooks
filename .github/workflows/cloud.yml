@@ -16,7 +16,7 @@ jobs:
           - {repo: geckolib, ref: fe1d0f9b58346895a16a566c07c08b538cc2c0a2, task: 'neoforge:build'}
           - {repo: minecraftPlayerAnimator, ref: cb3227efc19ec46065597332ae265076d0f2b495, task: 'minecraft:forge:build'}
           - {repo: Curios, ref: 6b122c8a7e2b514fd94197459ade11f19a0bfb09, task: 'neoforge:build'}
-          - {repo: JustEnoughItems, ref: ad3a87fe797cffc502fd3cb7ee97734f45adbc37, task: 'NeoForge:build'}
+          - {repo: JustEnoughItems, ref: f8c0de94f56807b8ccd0d0a27ced10b05a1f5f16, task: 'NeoForge:build -PBUILD_NUMBER=247'}
           - {repo: gson, ref: gson-parent-2.10.1, task: package}
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -56,6 +56,10 @@ jobs:
         run: bash gradlew --no-daemon ${{ matrix.task }}
       - if: matrix.repo == 'gson'
         run: mvn -B -ntp -pl gson -am package -DskipTests
+      - name: Record built JARs and checksums
+        run: |
+          echo '### SHA-256' >> "$GITHUB_STEP_SUMMARY"
+          find . -type f \( -path '*/build/libs/*.jar' -o -path './gson/target/gson-*.jar' \) ! -path '*/buildSrc/*' -exec sha256sum {} + | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.repo }}
