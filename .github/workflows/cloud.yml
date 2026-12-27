@@ -1,0 +1,25 @@
+name: Cloud build 1.21.1
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/cloud.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: bash gradlew --no-daemon build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: irons-spells
+          path: build/libs/*.jar
+          if-no-files-found: error
