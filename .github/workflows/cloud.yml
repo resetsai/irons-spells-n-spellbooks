@@ -7,19 +7,42 @@ permissions:
   contents: read
 jobs:
   build:
+    name: ${{ matrix.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {repo: irons-spells-n-spellbooks, ref: '${{ github.sha }}', task: build}
+          - {repo: geckolib, ref: cc08a276569a00597fecb8ed639874a5107aebd1, task: 'neoforge:build'}
+          - {repo: minecraftPlayerAnimator, ref: cb3227efc19ec46065597332ae265076d0f2b495, task: 'minecraft:forge:build'}
+          - {repo: Curios, ref: 6b122c8a7e2b514fd94197459ade11f19a0bfb09, task: 'neoforge:build'}
+          - {repo: JustEnoughItems, ref: ad3a87fe797cffc502fd3cb7ee97734f45adbc37, task: 'NeoForge:build'}
+          - {repo: gson, ref: gson-parent-2.10.1, task: package}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: resetsai/${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - run: bash gradlew --no-daemon build
+      - if: matrix.repo == 'irons-spells-n-spellbooks'
+        run: |
+          curl -fsSL --retry 3 https://cdn.modrinth.com/data/9nfaJPtX/versions/lUwUKYPl/irons_lib-1.21.1-2.2.0.jar -o irons_lib.jar
+          sed -i '/implementation "io.redspace:irons_lib:/c\    implementation files("irons_lib.jar")' build.gradle
+      - if: matrix.repo != 'gson'
+        run: bash gradlew --no-daemon ${{ matrix.task }}
+      - if: matrix.repo == 'gson'
+        run: mvn -B -ntp -pl gson -am package -DskipTests
       - uses: actions/upload-artifact@v4
         with:
-          name: irons-spells
-          path: build/libs/*.jar
+          name: ${{ matrix.repo }}
+          path: |
+            **/build/libs/*.jar
+            gson/target/gson-*.jar
+            !**/buildSrc/**
           if-no-files-found: error
