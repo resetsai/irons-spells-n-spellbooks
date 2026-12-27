@@ -41,6 +41,20 @@ jobs:
           persist-credentials: false
       - if: matrix.repo == 'irons-spells-n-spellbooks'
         run: |
+          # Player Animator is only used on physical clients. Check both manifests.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for root in (Path('.'), Path('historical/skillcasting')):
+              manifest = root / 'src/main/resources/META-INF/neoforge.mods.toml'
+              text = manifest.read_text()
+              block = re.split(r'(?=^\[\[dependencies\.)', text, flags=re.M)
+              hits = [i for i, entry in enumerate(block) if re.search(r'^\s*modId\s*=\s*"playeranimator"', entry, re.M)]
+              i, = hits
+              block[i], count = re.subn(r'(side\s*=\s*")BOTH"', r'\1CLIENT"', block[i])
+              assert count == 1
+              manifest.write_text(''.join(block))
+          PY
           sed -i '/implementation "io.redspace:skillcasting:/c\    implementation fileTree(dir: "historical/skillcasting/build/libs", include: "*.jar", exclude: ["*-sources.jar", "*-javadoc.jar"])' build.gradle
           curl -fsSL --retry 3 https://cdn.modrinth.com/data/9nfaJPtX/versions/lUwUKYPl/irons_lib-1.21.1-2.2.0.jar -o irons_lib.jar
           echo '2a7c61843b57a93d80f963469c4c4cad027a0bf11bc39112112444a41da2283704547037254cd732f12d781a3b8a3f17f3d0d45c965f3ebc5fe8d63adbe6a1ab  irons_lib.jar' | sha512sum -c -
@@ -86,6 +100,13 @@ jobs:
                   assert data['mods'][0]['modId'] == mod
                   mc = next(d for d in data['dependencies'][mod] if d['modId']=='minecraft')
                   print(mod, mc['versionRange'])
+                  if mod == 'irons_spellbooks':
+                      with zipfile.ZipFile('historical/skillcasting/build/libs/skillcasting-1.21.1-1.0.0.jar') as skills:
+                          skill = tomllib.loads(skills.read('META-INF/neoforge.mods.toml').decode())
+                      for info in (data, skill):
+                          deps = info['dependencies'][info['mods'][0]['modId']]
+                          anim = next(d for d in deps if d['modId']=='playeranimator')
+                          assert anim['type'] == 'required' and anim['side'] == 'CLIENT'
                   if mod == 'jei':
                       assert mc['versionRange'] == '[1.21.1,1.21.2)'
           Path('dist').mkdir(exist_ok=True)
